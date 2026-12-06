@@ -725,9 +725,9 @@ if FreeCAD.GuiUp:
             self.wrapAction.setCheckable(True)
             layout.setMenuBar(menu_bar)
 
-            path_label = QtWidgets.QLabel(self.path, container)
-            path_label.setTextInteractionFlags(QtCore.Qt.TextSelectableByMouse)
-            layout.addWidget(path_label)
+            self.pathLabel = QtWidgets.QLabel(self.path, container)
+            self.pathLabel.setTextInteractionFlags(QtCore.Qt.TextSelectableByMouse)
+            layout.addWidget(self.pathLabel)
 
             self.editor = QtWidgets.QPlainTextEdit(container)
             # restore the last line-wrap choice for every new editor window
@@ -760,6 +760,10 @@ if FreeCAD.GuiUp:
                 translate("EM", "Save"), container)
             save_button.clicked.connect(self.saveFile)
             button_layout.addWidget(save_button)
+            save_as_button = QtWidgets.QPushButton(
+                translate("EM", "Save As"), container)
+            save_as_button.clicked.connect(self.saveFileAs)
+            button_layout.addWidget(save_as_button)
             save_all_button = QtWidgets.QPushButton(
                 translate("EM", "Save All"), container)
             save_all_button.clicked.connect(self.saveAllFiles)
@@ -812,9 +816,12 @@ if FreeCAD.GuiUp:
                 return False
 
             # save every physical file belonging to the same root hierarchy
+            root = self.rootPath
+            root_identity = os.path.normcase(os.path.realpath(root))
             related_editors = [
                 editor for editor in list(_fc_text_windows.values())
-                if getattr(editor, "rootPath", None) == self.rootPath]
+                if getattr(editor, "rootPath", None) and
+                os.path.normcase(os.path.realpath(editor.rootPath)) == root_identity]
             for editor in related_editors:
                 try:
                     if not editor.saveFile():
@@ -845,6 +852,12 @@ if FreeCAD.GuiUp:
                     document.abortTransaction()
                     document.recompute()
                     return False
+                input_paths = getFCInputFiles(root)
+                input_text = {}
+                for path in input_paths:
+                    with open(path, "r", encoding="utf-8-sig",
+                              errors="replace") as stream:
+                        input_text[os.path.normcase(os.path.realpath(path))] = stream.read()
                 document.commitTransaction()
             except Exception as error:
                 document.abortTransaction()
@@ -854,19 +867,29 @@ if FreeCAD.GuiUp:
                     str(error) + "\n")
                 return False
 
-            # update every related editor to point at the replacement objects
+            # Retain current hierarchy members, close obsolete files, and open
+            # newly referenced files only after the geometry import commits.
             for editor in related_editors:
                 try:
-                    editor.setImportContext(self.rootPath, result, self.modelWindow)
+                    identity = os.path.normcase(os.path.realpath(editor.path))
+                    if identity in input_text:
+                        editor.setImportContext(root, result, self.modelWindow)
+                        editor.editor.setPlainText(input_text[identity])
+                        editor.editor.document().setModified(False)
+                    else:
+                        editor.close()
+                        if _fc_text_windows.get(identity) is editor:
+                            _fc_text_windows.pop(identity, None)
                 except RuntimeError:
                     continue
+            openFCTextFiles(root, result, self.modelWindow)
             # Only a committed reload may replace the legend and redirect focus.
             _fc_activate_model_view(result, self.modelWindow)
             _fc_set_density_no_shading(result, self.modelWindow)
             _fc_update_density_legend(result, self.modelWindow, True)
             FreeCAD.Console.PrintMessage(
                 translate("EM", "Reloaded FasterCap / FastCap model from ") +
-                self.rootPath + "\n")
+                root + "\n")
             return True
 
         def setLineWrap(self, enabled):
@@ -897,8 +920,47 @@ if FreeCAD.GuiUp:
             self.editor.document().setModified(False)
 
         def saveFile(self):
+            return self._saveToPath(self.path)
+
+        def saveFileAs(self):
+            selected = QtWidgets.QFileDialog.getSaveFileName(
+                self, translate("EM", "Save FasterCap file as"),
+                self.path, FCIMPORT_FILTER)
+            # PySide versions return either a filename or (filename, filter).
+            path = selected[0] if isinstance(selected, (tuple, list)) else selected
+            if not path:
+                return False
+            path = os.path.abspath(path)
+            identity = os.path.normcase(os.path.realpath(path))
+            existing = _fc_text_windows.get(identity)
+            if existing is not None and existing is not self:
+                QtWidgets.QMessageBox.warning(
+                    self, translate("EM", "File already open"),
+                    translate("EM", "This file is already open in another editor.") +
+                    "\n" + path)
+                return False
+            if not self._saveToPath(path):
+                return False
+
+            old_identity = os.path.normcase(os.path.realpath(self.path))
+            root_identity = (os.path.normcase(os.path.realpath(self.rootPath))
+                             if self.rootPath else None)
+            if _fc_text_windows.get(old_identity) is self:
+                _fc_text_windows.pop(old_identity, None)
+            self.path = path
+            _fc_text_windows[identity] = self
+            self.pathLabel.setText(path)
+            self.setWindowTitle(os.path.basename(path) + "[*] - FasterCap")
+            if old_identity == root_identity:
+                for editor in list(_fc_text_windows.values()):
+                    if (getattr(editor, "rootPath", None) and
+                            os.path.normcase(os.path.realpath(editor.rootPath)) == root_identity):
+                        editor.rootPath = path
+            return True
+
+        def _saveToPath(self, path):
             try:
-                with open(self.path, "w", encoding="utf-8", newline="") as stream:
+                with open(path, "w", encoding="utf-8", newline="") as stream:
                     stream.write(self.editor.toPlainText())
             except OSError as error:
                 QtWidgets.QMessageBox.critical(
@@ -908,7 +970,7 @@ if FreeCAD.GuiUp:
             self.editor.document().setModified(False)
             FreeCAD.Console.PrintMessage(
                 translate("EM", "Saved FasterCap file ") +
-                "'" + self.path + "'\n")
+                "'" + path + "'\n")
             return True
 
         def saveAllFiles(self):
@@ -1011,7 +1073,9 @@ if FreeCAD.GuiUp:
         _fc_text_windows[identity] = window
 
         def forget_window(*_args):
-            _fc_text_windows.pop(identity, None)
+            for key, editor in list(_fc_text_windows.items()):
+                if editor is window:
+                    _fc_text_windows.pop(key, None)
 
         window.destroyed.connect(forget_window)
         window.show()

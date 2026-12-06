@@ -124,5 +124,10 @@
     <li><strong>Bad triangles or failed curved contacts:</strong> repair the source CAD, remove exact tangencies when physically permissible, or use a controlled defeaturing setting.</li>
     <li><strong>2D validation errors:</strong> use valid faces or contour edges at a common Z level, check the reference conductor, and resolve conductor shorts or conflicting dielectric assignments. Review the panelized contours and in-plane material arrows before exporting.</li>
   </ul>
+  <h2>Importing and editing existing input files</h2>
+  <p>Use <strong>Import FasterCap / FastCap file</strong> to visualize an existing input and optionally open its physical source files in syntax-highlighted editors. Referenced files are discovered recursively; combined-file sections remain in their containing file's editor.</p>
+  <p><strong>Save</strong> (Ctrl+S) saves the current file. <strong>Save As</strong>, immediately after Save, saves under a selected filename and continues editing that file. Neither action updates the model. Saving the main file under a new name makes that file the starting point for future reloads. References in the source text are not rewritten; adjust them manually when renaming referenced files or moving files to another directory.</p>
+  <p><strong>Save All</strong> saves all open FasterCap / FastCap editors. <strong>Save &amp; Reload</strong> saves the current import's editors and rebuilds the visualization from its current main file. After success, editors still in the hierarchy are refreshed in place, obsolete editors close, and newly referenced files open. Other imports remain open. Failed or cancelled imports retain the previous model and editors; source-file writes already completed are not undone.</p>
+  <p><strong>Close All</strong> closes the FasterCap / FastCap editors, prompting for unsaved changes. Use <strong>View &rarr; Wrap lines</strong> to toggle wrapping.</p>
 </body>
 </html>

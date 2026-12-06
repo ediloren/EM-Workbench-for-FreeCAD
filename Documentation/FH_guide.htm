@@ -141,8 +141,9 @@
     <thead><tr><th>Control</th><th>Action</th></tr></thead>
     <tbody>
       <tr><td><strong>Save</strong> / Ctrl+S</td><td>Save the current physical source file. This does not rebuild the 3D model.</td></tr>
+      <tr><td><strong>Save As</strong></td><td>Save the current text under a selected filename and continue editing that file, without rebuilding the model. Saving the main input under a new name makes it the starting file for subsequent reloads. References inside the text are not rewritten; moving a file may require adjusting relative paths.</td></tr>
       <tr><td><strong>Save All</strong></td><td>Save every open FastHenry source editor.</td></tr>
-      <tr><td><strong>Save &amp; Reload</strong></td><td>Save the root input and its open related files, then replace the associated visualization as one undoable document operation. Newly referenced discretization files are opened after a successful reload.</td></tr>
+      <tr><td><strong>Save &amp; Reload</strong></td><td>Save the root input and its open related files, then replace the associated visualization as one undoable document operation. After a successful reload, editors still belonging to the input are refreshed in place, obsolete editors are closed, and newly referenced discretization files are opened.</td></tr>
       <tr><td><strong>Close All</strong></td><td>Close all FastHenry editors, asking how to handle unsaved changes.</td></tr>
       <tr><td><strong>View &rarr; Wrap lines</strong></td><td>Toggle line wrapping. The option is also available in the editor context menu and is remembered for subsequently opened editors.</td></tr>
     </tbody>

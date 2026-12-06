@@ -63,7 +63,8 @@ class _CommandAbout:
                 'ToolTip': QT_TRANSLATE_NOOP("EM_About","About the ElectroMagnetic Workbench")}
 
     def IsActive(self):
-        return not FreeCAD.ActiveDocument is None
+        # "About" should be always selectable, even if a document is not active
+        return True
 
     def Activated(self):
         msg = translate("EM","ElectroMagnetic Workbench version ") + EM.EM_VERSION + "\n\n" + EM_AUTHOR + "\n" + EM_LICENSE
