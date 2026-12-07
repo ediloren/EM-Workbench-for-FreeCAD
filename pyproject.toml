@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "freecad-em-workbench"
-version = "3.0.0"
+version = "3.1.0"
 description = "ElectroMagnetic workbench for FreeCAD: FastHenry, VoxHenry, FasterCap and FastCap"
 readme = "README.md"
 requires-python = ">=3.10"
